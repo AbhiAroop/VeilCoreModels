@@ -36,8 +36,7 @@ public class ItemModelWriter {
 
                     JsonArray tints = new JsonArray();
                     JsonObject tint = new JsonObject();
-                    tint.addProperty("type", "minecraft:custom_model_data");
-                    tint.addProperty("index", 0);
+                    tint.addProperty("type", "minecraft:dye");
                     tint.addProperty("default", 16777215);
                     tints.add(tint);
                     model.add("tints", tints);

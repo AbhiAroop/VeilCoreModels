@@ -62,6 +62,7 @@ public class ModelManager {
     }
 
     public ModelAttachment attachToEntity(ActiveModel model, LivingEntity entity) {
+        model.setAttached(true);
         ModelAttachment attachment = new ModelAttachment(model, entity);
         attachments.put(entity.getUniqueId(), attachment);
         return attachment;
@@ -86,6 +87,15 @@ public class ModelManager {
                 iter.remove();
             } else {
                 attachment.tick();
+            }
+        }
+    }
+
+    public void tickFreeModels() {
+        for (ActiveModel model : models.values()) {
+            if (!model.isAttached()) {
+                model.tickGravity();
+                model.updateTransforms(true);
             }
         }
     }

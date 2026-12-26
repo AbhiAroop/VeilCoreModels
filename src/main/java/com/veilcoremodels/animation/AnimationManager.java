@@ -30,11 +30,16 @@ public class AnimationManager {
     }
 
     private void tick() {
+        // 1. Apply animation bone data (no transform updates yet)
         for (AnimationPlayer player : players.values()) {
             player.tick();
         }
 
+        // 2. Attached models: sync to entity position + update transforms
         plugin.getModelManager().tickAttachments();
+
+        // 3. Free models: apply gravity + update transforms
+        plugin.getModelManager().tickFreeModels();
     }
 
     public AnimationPlayer getOrCreatePlayer(ActiveModel model) {

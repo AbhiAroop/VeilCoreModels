@@ -33,8 +33,9 @@ public class BBModelParser {
             model.setModelFormat("bedrock");
         }
 
-        if (root.has("format_version")) {
-            JsonElement fv = root.get("format_version");
+        JsonObject meta = root.has("meta") ? root.getAsJsonObject("meta") : root;
+        JsonElement fv = meta.has("format_version") ? meta.get("format_version") : root.get("format_version");
+        if (fv != null) {
             if (fv.isJsonPrimitive()) {
                 if (fv.getAsJsonPrimitive().isNumber()) {
                     model.setFormatVersion(fv.getAsInt());
@@ -126,6 +127,9 @@ public class BBModelParser {
             if (!el.isJsonObject()) continue;
             JsonObject obj = el.getAsJsonObject();
 
+            // Locators (e.g. the mouth) have a position but no cube bounds. Inventing
+            // a default cube for one changes the size and alignment of the whole bone.
+            if (obj.has("type") && "locator".equals(obj.get("type").getAsString())) continue;
             BBElement element = new BBElement();
             element.setUuid(obj.has("uuid") ? obj.get("uuid").getAsString() : UUID.randomUUID().toString());
             element.setName(obj.has("name") ? obj.get("name").getAsString() : "cube");
@@ -341,7 +345,8 @@ public class BBModelParser {
                 JsonObject animators = animObj.getAsJsonObject("animators");
                 for (Map.Entry<String, JsonElement> entry : animators.entrySet()) {
                     if (!entry.getValue().isJsonObject()) continue;
-                    BBAnimator animator = parseAnimator(entry.getKey(), entry.getValue().getAsJsonObject());
+                    BBAnimator animator = parseAnimator(entry.getKey(), entry.getValue().getAsJsonObject(),
+                            model.getFormatVersion() > 0 && model.getFormatVersion() < 5);
                     anim.getAnimators().put(entry.getKey(), animator);
                 }
             }
@@ -350,7 +355,7 @@ public class BBModelParser {
         }
     }
 
-    private BBAnimator parseAnimator(String boneUuid, JsonObject obj) {
+    private BBAnimator parseAnimator(String boneUuid, JsonObject obj, boolean legacyAxes) {
         BBAnimator animator = new BBAnimator();
         animator.setBoneUuid(boneUuid);
 
@@ -377,6 +382,12 @@ public class BBModelParser {
                     float x = parseAnimValue(dp, "x");
                     float y = parseAnimValue(dp, "y");
                     float z = parseAnimValue(dp, "z");
+                    // Pre-5.0 .bbmodel keyframes use different axes from the rest pose.
+                    // Normalize them before the renderer converts the full pose to Minecraft.
+                    if (legacyAxes) {
+                        if ("position".equals(channel) || "rotation".equals(channel)) x = -x;
+                        if ("rotation".equals(channel)) y = -y;
+                    }
                     keyframe.setValues(new float[]{x, y, z});
                 }
 

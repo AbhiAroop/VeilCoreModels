@@ -5,6 +5,7 @@ import com.veilcoremodels.bbmodel.BBElement;
 import com.veilcoremodels.blueprint.Blueprint;
 import com.veilcoremodels.blueprint.BlueprintBone;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -15,6 +16,7 @@ import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import org.bukkit.NamespacedKey;
 
@@ -26,23 +28,28 @@ public class ActiveModel {
 
     private static final double GRAVITY = -0.08;
     private static final double DRAG = 0.98;
+    private static final float NAMETAG_GAP = 0.30f;
 
     private final String id;
     private final Blueprint blueprint;
     private Location location;
     private final List<ModelBoneInstance> rootBones = new ArrayList<>();
     private final Map<String, ModelBoneInstance> bonesByName = new HashMap<>();
-    private float yaw = 0;
+    private float yaw;
     private Interaction hitboxEntity;
     private TextDisplay nametagEntity;
+    private ModelBoneInstance nametagBone;
+    private ModelBoneInstance headBone;
     private String nametagText;
     private double velocityY = 0;
     private boolean onGround = false;
+    private boolean attached = false;
 
     public ActiveModel(String id, Blueprint blueprint, Location location) {
         this.id = id;
         this.blueprint = blueprint;
-        this.location = location;
+        this.location = location.clone();
+        this.yaw = location.getYaw();
     }
 
     public void spawn() {
@@ -55,8 +62,8 @@ public class ActiveModel {
         }
 
         spawnHitbox();
-        spawnNametag();
         updateTransforms(true);
+        spawnNametag();
     }
 
     private void spawnHitbox() {
@@ -83,18 +90,35 @@ public class ActiveModel {
     }
 
     private void spawnNametag() {
-        BlueprintBone nametagBone = findBone("nametag");
-        if (nametagBone == null) {
-            nametagBone = findBone("name_tag");
-        }
-
-        nametagEntity = location.getWorld().spawn(location.clone().add(0, 2.5, 0), TextDisplay.class, entity -> {
+        var config = VeilCoreModelsPlugin.getInstance().getVeilConfig();
+        nametagEntity = location.getWorld().spawn(nametagLocation(), TextDisplay.class, entity -> {
             entity.text(Component.empty());
             entity.setBillboard(Display.Billboard.CENTER);
             entity.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             entity.setSeeThrough(false);
-            entity.setViewRange(1.0f);
+            entity.setPersistent(false);
+            entity.setShadowed(true);
+            entity.setLineWidth(400);
+            entity.setViewRange(config.getViewRange() / 64f);
+            entity.setTeleportDuration(Math.clamp(config.getInterpolationTicks(), 0, 59));
         });
+    }
+
+    Location nametagLocation() {
+        // Billboard-local translations rotate with the viewer. Move the display
+        // in world space using the same pose as this frame's item displays.
+        Vector3f offset;
+        if (nametagBone != null) {
+            offset = nametagBone.pivotPosition();
+        } else {
+            offset = headBone != null ? headBone.pivotPosition() : new Vector3f();
+            float top = Float.NEGATIVE_INFINITY;
+            for (ModelBoneInstance bone : bonesByName.values()) {
+                if (bone.getEntity() != null) top = Math.max(top, bone.topY());
+            }
+            offset.y = Float.isFinite(top) ? top + NAMETAG_GAP : 2.5f;
+        }
+        return displayOrigin().add(offset.x, offset.y, offset.z);
     }
 
     private BlueprintBone findBone(String name) {
@@ -105,15 +129,23 @@ public class ActiveModel {
         ModelBoneInstance instance = new ModelBoneInstance(bpBone);
         instance.setParent(parent);
         bonesByName.put(bpBone.getName(), instance);
+        if (bpBone.getName().equalsIgnoreCase("nametag") || bpBone.getName().equalsIgnoreCase("name_tag")) {
+            nametagBone = instance;
+        } else if (bpBone.getName().equalsIgnoreCase("head")) {
+            headBone = instance;
+        }
 
         if (bpBone.hasElements() && !bpBone.getName().equalsIgnoreCase("hitbox")) {
-            ItemDisplay display = location.getWorld().spawn(location, ItemDisplay.class, entity -> {
+            ItemDisplay display = location.getWorld().spawn(displayOrigin(), ItemDisplay.class, entity -> {
                 ItemStack item = new ItemStack(baseItem);
                 ItemMeta meta = item.getItemMeta();
                 if (bpBone.getItemModelKey() != null) {
                     meta.setItemModel(new NamespacedKey("veilcore", bpBone.getItemModelKey()));
                 } else {
                     meta.setCustomModelData(bpBone.getCustomModelData());
+                }
+                if (meta instanceof org.bukkit.inventory.meta.LeatherArmorMeta) {
+                    ((org.bukkit.inventory.meta.LeatherArmorMeta) meta).setColor(Color.WHITE);
                 }
                 item.setItemMeta(meta);
                 entity.setItemStack(item);
@@ -138,27 +170,32 @@ public class ActiveModel {
         updateTransforms(false);
     }
 
+    // FIXED displays apply their own yaw and pitch before the bone matrix.
+    // Keep them upright and apply the model's heading exactly once, at the root.
+    Location displayOrigin() {
+        return location.clone().setRotation(0, 0);
+    }
+
+    Matrix4f rootTransform() {
+        // ModelJsonWriter reflects Blockbench -Z to Minecraft +Z (yaw zero).
+        return new Matrix4f().rotationY((float) Math.toRadians(-yaw));
+    }
+
     public void updateTransforms(boolean teleport) {
-        Matrix4f baseMatrix = new Matrix4f().identity();
-        baseMatrix.rotateY((float) Math.toRadians(-yaw));
+        Matrix4f baseMatrix = rootTransform();
+        Location origin = displayOrigin();
 
         int interpTicks = VeilCoreModelsPlugin.getInstance().getVeilConfig().getInterpolationTicks();
 
         for (ModelBoneInstance root : rootBones) {
-            root.updateTransform(baseMatrix, location, interpTicks, teleport);
+            root.updateTransform(baseMatrix, origin, interpTicks, teleport);
         }
 
         if (hitboxEntity != null && !hitboxEntity.isDead()) {
             hitboxEntity.teleport(location);
         }
         if (nametagEntity != null && !nametagEntity.isDead()) {
-            ModelBoneInstance nametagBone = bonesByName.get("nametag");
-            if (nametagBone == null) nametagBone = bonesByName.get("name_tag");
-            double yOffset = 2.5;
-            if (nametagBone != null) {
-                yOffset = nametagBone.getBlueprint().getOrigin()[1] / 16.0;
-            }
-            nametagEntity.teleport(location.clone().add(0, yOffset, 0));
+            nametagEntity.teleport(nametagLocation());
         }
     }
 
@@ -168,6 +205,8 @@ public class ActiveModel {
         }
         rootBones.clear();
         bonesByName.clear();
+        headBone = null;
+        nametagBone = null;
         if (hitboxEntity != null && !hitboxEntity.isDead()) {
             hitboxEntity.remove();
         }
@@ -201,10 +240,7 @@ public class ActiveModel {
             onGround = true;
         }
 
-        if (newY != location.getY()) {
-            location.setY(newY);
-            updateTransforms(true);
-        }
+        location.setY(newY);
     }
 
     public void teleport(Location location) {
@@ -223,17 +259,42 @@ public class ActiveModel {
     public float getYaw() { return yaw; }
     public void setYaw(float yaw) { this.yaw = yaw; }
 
+    public boolean isAttached() { return attached; }
+    public void setAttached(boolean attached) { this.attached = attached; }
+
     public Interaction getHitboxEntity() { return hitboxEntity; }
     public TextDisplay getNametagEntity() { return nametagEntity; }
 
+    public void setGlowing(boolean glowing) {
+        for (ModelBoneInstance bone : bonesByName.values()) {
+            ItemDisplay display = bone.getEntity();
+            if (display != null && !display.isDead()) {
+                display.setGlowing(glowing);
+            }
+        }
+    }
+
+    public List<ItemDisplay> getDisplayEntities() {
+        List<ItemDisplay> displays = new ArrayList<>();
+        for (ModelBoneInstance bone : bonesByName.values()) {
+            ItemDisplay display = bone.getEntity();
+            if (display != null && !display.isDead()) {
+                displays.add(display);
+            }
+        }
+        return displays;
+    }
+
     public void setNametag(String text) {
+        if (Objects.equals(nametagText, text)) return;
         this.nametagText = text;
         if (nametagEntity != null && !nametagEntity.isDead()) {
             if (text == null || text.isEmpty()) {
                 nametagEntity.text(Component.empty());
             } else {
-                nametagEntity.text(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
-                    .legacyAmpersand().deserialize(text));
+                var serializer = text.indexOf('§') >= 0
+                    ? LegacyComponentSerializer.legacySection() : LegacyComponentSerializer.legacyAmpersand();
+                nametagEntity.text(serializer.deserialize(text));
             }
         }
     }

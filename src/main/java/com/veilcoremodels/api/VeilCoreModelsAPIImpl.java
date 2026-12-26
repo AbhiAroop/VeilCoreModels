@@ -1,13 +1,18 @@
 package com.veilcoremodels.api;
 
 import com.veilcoremodels.VeilCoreModelsPlugin;
+import com.veilcoremodels.animation.AnimationPlayer;
 import com.veilcoremodels.blueprint.Blueprint;
 import com.veilcoremodels.model.ActiveModel;
 import com.veilcoremodels.model.ModelAttachment;
 import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
 
+import org.bukkit.entity.ItemDisplay;
+
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 public class VeilCoreModelsAPIImpl implements VeilCoreModelsAPI {
 
@@ -38,6 +43,12 @@ public class VeilCoreModelsAPIImpl implements VeilCoreModelsAPI {
     }
 
     @Override
+    public boolean isPlayingAnimation(ActiveModel model, String animationName) {
+        AnimationPlayer player = plugin.getAnimationManager().getPlayer(model);
+        return player != null && player.hasAnimation(animationName);
+    }
+
+    @Override
     public ModelAttachment attachToEntity(ActiveModel model, LivingEntity entity) {
         return plugin.getModelManager().attachToEntity(model, entity);
     }
@@ -60,5 +71,18 @@ public class VeilCoreModelsAPIImpl implements VeilCoreModelsAPI {
     @Override
     public Collection<ActiveModel> getActiveModels() {
         return plugin.getModelManager().getModels().values();
+    }
+
+    @Override
+    public void setModelGlowing(ActiveModel model, boolean glowing) {
+        if (model != null) {
+            model.setGlowing(glowing);
+        }
+    }
+
+    @Override
+    public List<ItemDisplay> getModelDisplayEntities(ActiveModel model) {
+        if (model == null) return Collections.emptyList();
+        return model.getDisplayEntities();
     }
 }

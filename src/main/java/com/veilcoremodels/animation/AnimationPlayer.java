@@ -49,24 +49,18 @@ public class AnimationPlayer {
         // Remove finished once-animations
         activeAnimations.values().removeIf(AnimationState::isFinished);
 
-        if (activeAnimations.isEmpty()) {
-            resetAllBones();
-            model.updateTransforms();
-            return;
-        }
-
-        // Reset all bones
+        // Reset all bones to rest pose
         for (ModelBoneInstance bone : model.getBonesByName().values()) {
             bone.resetAnimation();
         }
 
-        // Apply animations (last added = highest priority)
+        // Apply active animations (last added = highest priority)
         for (AnimationState state : activeAnimations.values()) {
             applyAnimation(state);
         }
 
-        // Update display entity transforms
-        model.updateTransforms();
+        // Don't call updateTransforms here — ModelManager handles it once per tick
+        // after both animations and position updates (attachments/gravity) are applied
     }
 
     private void applyAnimation(AnimationState state) {
