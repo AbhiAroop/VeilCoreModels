@@ -1,0 +1,22 @@
+blueprints-directory: blueprints
+
+resource-pack:
+  base-item: LEATHER_HORSE_ARMOR
+  cmd-start: 1000001
+  pack-format: 46
+
+resource-pack-server:
+  enabled: true
+  port: 8163
+  external-address: "http://localhost:8163"
+
+require-pack: true
+pack-prompt: "&aVeilCore requires a resource pack for custom models."
+
+rendering:
+  view-range: 64
+  interpolation-ticks: 2
+  max-models-per-world: 100
+
+animation:
+  crossfade-ticks: 5

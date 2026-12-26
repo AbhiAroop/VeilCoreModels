@@ -1,0 +1,14 @@
+name: VeilCore
+version: '${version}'
+main: com.veilcore.VeilCorePlugin
+api-version: '1.21'
+authors: [Abhi]
+description: Custom 3D model engine for Minecraft using Blockbench models
+commands:
+  veilcore:
+    aliases: [vc]
+    description: VeilCore commands
+    permission: veilcore.admin
+permissions:
+  veilcore.admin:
+    default: op
