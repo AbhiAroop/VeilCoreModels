@@ -1,1 +1,1 @@
-rootProject.name = "VeilCore"
+rootProject.name = "VeilCoreModels"

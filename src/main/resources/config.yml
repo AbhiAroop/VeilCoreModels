@@ -11,7 +11,7 @@ resource-pack-server:
   external-address: "http://localhost:8163"
 
 require-pack: true
-pack-prompt: "&aVeilCore requires a resource pack for custom models."
+pack-prompt: "&aVeilCoreModels requires a resource pack for custom models."
 
 rendering:
   view-range: 64
