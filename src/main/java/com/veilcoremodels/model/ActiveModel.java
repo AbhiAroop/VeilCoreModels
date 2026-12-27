@@ -86,6 +86,7 @@ public class ActiveModel {
             entity.setInteractionWidth(w);
             entity.setInteractionHeight(h);
             entity.setResponsive(true);
+            entity.setPersistent(false);
         });
     }
 
@@ -129,14 +130,16 @@ public class ActiveModel {
         ModelBoneInstance instance = new ModelBoneInstance(bpBone);
         instance.setParent(parent);
         bonesByName.put(bpBone.getName(), instance);
-        if (bpBone.getName().equalsIgnoreCase("nametag") || bpBone.getName().equalsIgnoreCase("name_tag")) {
+        String boneName = bpBone.getName();
+        if (boneName.equalsIgnoreCase("nametag") || boneName.equalsIgnoreCase("name_tag") || boneName.equalsIgnoreCase("tag_name")) {
             nametagBone = instance;
-        } else if (bpBone.getName().equalsIgnoreCase("head")) {
+        } else if (boneName.equalsIgnoreCase("head") || boneName.equalsIgnoreCase("hi_head")) {
             headBone = instance;
         }
 
         if (bpBone.hasElements() && !bpBone.getName().equalsIgnoreCase("hitbox")) {
             ItemDisplay display = location.getWorld().spawn(displayOrigin(), ItemDisplay.class, entity -> {
+                entity.setPersistent(false);
                 ItemStack item = new ItemStack(baseItem);
                 ItemMeta meta = item.getItemMeta();
                 if (bpBone.getItemModelKey() != null) {

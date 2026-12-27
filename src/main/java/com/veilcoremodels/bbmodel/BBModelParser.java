@@ -221,7 +221,12 @@ public class BBModelParser {
             if (!facesObj.has(faceName)) continue;
             JsonObject faceObj = facesObj.getAsJsonObject(faceName);
 
+            // A null or -1 texture is Blockbench's marker for an untextured face.
+            int textureIndex = readFaceTexture(faceObj.get("texture"));
+            if (textureIndex < 0 || textureIndex >= model.getTextures().size()) continue;
+
             BBFace face = new BBFace();
+            face.setTextureIndex(textureIndex);
 
             if (faceObj.has("uv")) {
                 JsonElement uvEl = faceObj.get("uv");
@@ -237,26 +242,22 @@ public class BBModelParser {
                 }
             }
 
-            if (faceObj.has("texture")) {
-                JsonElement texRef = faceObj.get("texture");
-                if (texRef.isJsonPrimitive()) {
-                    String texStr = texRef.getAsString();
-                    if (texStr.startsWith("#")) {
-                        texStr = texStr.substring(1);
-                    }
-                    try {
-                        face.setTextureIndex(Integer.parseInt(texStr));
-                    } catch (NumberFormatException e) {
-                        face.setTextureIndex(0);
-                    }
-                }
-            }
-
             if (faceObj.has("rotation")) {
                 face.setRotation(faceObj.get("rotation").getAsInt());
             }
 
             element.getFaces().put(faceName, face);
+        }
+    }
+
+    private int readFaceTexture(JsonElement reference) {
+        if (reference == null || !reference.isJsonPrimitive()) return -1;
+        String index = reference.getAsString();
+        if (index.startsWith("#")) index = index.substring(1);
+        try {
+            return Integer.parseInt(index);
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 

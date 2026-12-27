@@ -103,7 +103,8 @@ public class ModelBoneInstance {
         return new Transformation(
             MathUtil.extractTranslation(worldMatrix),
             worldMatrix.getUnnormalizedRotation(new Quaternionf()),
-            worldMatrix.getScale(new Vector3f()).mul(blueprint.getModelScale()),
+            // Restore the mesh's original dimensions after fitting it into the item JSON.
+            worldMatrix.getScale(new Vector3f()).div(blueprint.getModelScale()),
             new Quaternionf(0, 1, 0, 0)
         );
     }

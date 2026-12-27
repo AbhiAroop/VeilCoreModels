@@ -16,9 +16,6 @@ import java.util.logging.Logger;
 
 public class ModelJsonWriter {
 
-    private static final float MC_MIN = -16f;
-    private static final float MC_MAX = 32f;
-
     private final Logger logger;
 
     public ModelJsonWriter(Logger logger) {
@@ -104,13 +101,6 @@ public class ModelJsonWriter {
         float minZ = Math.min(fromZ, toZ);
         float maxZ = Math.max(fromZ, toZ);
 
-        fromX = Math.max(MC_MIN, Math.min(MC_MAX, fromX));
-        fromY = Math.max(MC_MIN, Math.min(MC_MAX, fromY));
-        toX = Math.max(MC_MIN, Math.min(MC_MAX, toX));
-        toY = Math.max(MC_MIN, Math.min(MC_MAX, toY));
-        minZ = Math.max(MC_MIN, Math.min(MC_MAX, minZ));
-        maxZ = Math.max(MC_MIN, Math.min(MC_MAX, maxZ));
-
         obj.add("from", createJsonArray(fromX, fromY, minZ));
         obj.add("to", createJsonArray(toX, toY, maxZ));
 
@@ -136,10 +126,6 @@ public class ModelJsonWriter {
             } else {
                 rotation.addProperty("axis", "z");
                 rotation.addProperty("angle", snapAngle(elRot[2]));
-            }
-
-            if (scale != 1.0f) {
-                rotation.addProperty("rescale", true);
             }
 
             obj.add("rotation", rotation);

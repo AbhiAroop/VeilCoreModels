@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BlueprintBone {
+    // Minecraft permits model coordinates from -16 to 32. Items are centered at 8.
+    private static final float MAX_COORDINATE_FROM_PIVOT = 24f;
 
     private final String name;
     private final String uuid;
@@ -17,7 +19,7 @@ public class BlueprintBone {
 
     private int customModelData;
     private String itemModelKey;
-    private float modelScale = 1.0f;
+    private final float modelScale;
 
     public BlueprintBone(String name, String uuid, float[] origin, float[] rotation, List<BBElement> elements) {
         this.name = name;
@@ -25,6 +27,21 @@ public class BlueprintBone {
         this.origin = origin;
         this.rotation = rotation;
         this.elements = elements;
+        this.modelScale = calculateModelScale();
+    }
+
+    private float calculateModelScale() {
+        float maxOffset = MAX_COORDINATE_FROM_PIVOT;
+        for (BBElement element : elements) {
+            if (element.getFaces().isEmpty()) continue;
+            for (int axis = 0; axis < 3; axis++) {
+                maxOffset = Math.max(maxOffset, Math.abs(element.getFrom()[axis] - origin[axis]));
+                maxOffset = Math.max(maxOffset, Math.abs(element.getTo()[axis] - origin[axis]));
+            }
+        }
+        if (maxOffset == MAX_COORDINATE_FROM_PIVOT) return 1f;
+        // Round inward so writing a float never pushes an endpoint outside Minecraft's bounds.
+        return Math.nextDown(MAX_COORDINATE_FROM_PIVOT / maxOffset);
     }
 
     public String getName() { return name; }
@@ -44,7 +61,6 @@ public class BlueprintBone {
     public void setItemModelKey(String itemModelKey) { this.itemModelKey = itemModelKey; }
 
     public float getModelScale() { return modelScale; }
-    public void setModelScale(float modelScale) { this.modelScale = modelScale; }
 
     public boolean hasElements() { return !elements.isEmpty(); }
 }

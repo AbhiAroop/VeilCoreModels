@@ -113,8 +113,6 @@ public class BlueprintManager {
             String boneSafe = bone.getName().toLowerCase().replaceAll("[^a-z0-9_]", "_");
             bone.setItemModelKey(blueprint.getId() + "/" + boneSafe);
 
-            float scale = calculateRequiredScale(elements, bbBone.getOrigin());
-            bone.setModelScale(scale);
         }
 
         blueprint.registerBone(bone);
@@ -125,39 +123,6 @@ public class BlueprintManager {
         }
 
         return bone;
-    }
-
-    private float calculateRequiredScale(List<BBElement> elements, float[] boneOrigin) {
-        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
-        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
-
-        for (BBElement el : elements) {
-            float[] from = el.getFrom();
-            float[] to = el.getTo();
-
-            float lx = from[0] - boneOrigin[0];
-            float ly = from[1] - boneOrigin[1];
-            float lz = from[2] - boneOrigin[2];
-            float hx = to[0] - boneOrigin[0];
-            float hy = to[1] - boneOrigin[1];
-            float hz = to[2] - boneOrigin[2];
-
-            minX = Math.min(minX, Math.min(lx, hx));
-            minY = Math.min(minY, Math.min(ly, hy));
-            minZ = Math.min(minZ, Math.min(lz, hz));
-            maxX = Math.max(maxX, Math.max(lx, hx));
-            maxY = Math.max(maxY, Math.max(ly, hy));
-            maxZ = Math.max(maxZ, Math.max(lz, hz));
-        }
-
-        float sizeX = maxX - minX;
-        float sizeY = maxY - minY;
-        float sizeZ = maxZ - minZ;
-
-        float maxDim = Math.max(sizeX, Math.max(sizeY, sizeZ));
-        if (maxDim <= 48) return 1.0f;
-
-        return 48.0f / maxDim;
     }
 
     private int countBones(BlueprintBone bone) {

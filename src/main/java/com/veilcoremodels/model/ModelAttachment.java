@@ -9,6 +9,7 @@ public class ModelAttachment {
     private final ActiveModel model;
     private final LivingEntity entity;
     private LivingEntity facingTarget;
+    private boolean frozen;
 
     public ModelAttachment(ActiveModel model, LivingEntity entity) {
         this.model = model;
@@ -21,6 +22,10 @@ public class ModelAttachment {
     }
 
     public void tick() {
+        if (frozen) {
+            model.updateTransforms();
+            return;
+        }
         if (entity.isDead() || !entity.isValid()) {
             model.destroy();
             return;
@@ -55,7 +60,13 @@ public class ModelAttachment {
     public ActiveModel getModel() { return model; }
     public LivingEntity getEntity() { return entity; }
 
+    /** Keep rendering at the last synced position while the terminal animation plays. */
+    public void freeze() {
+        frozen = true;
+        facingTarget = null;
+    }
+
     public boolean isValid() {
-        return entity.isValid() && !entity.isDead();
+        return frozen || (entity.isValid() && !entity.isDead());
     }
 }

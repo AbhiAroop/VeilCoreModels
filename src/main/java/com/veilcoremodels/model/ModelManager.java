@@ -43,6 +43,7 @@ public class ModelManager {
     public void removeModel(String id) {
         ActiveModel model = models.remove(id);
         if (model != null) {
+            plugin.getAnimationManager().removePlayer(id);
             model.destroy();
             // Remove any attachment
             attachments.values().removeIf(a -> a.getModel() == model);
@@ -55,6 +56,7 @@ public class ModelManager {
 
     public void removeAll() {
         for (ActiveModel model : models.values()) {
+            plugin.getAnimationManager().removePlayer(model.getId());
             model.destroy();
         }
         models.clear();
@@ -71,8 +73,7 @@ public class ModelManager {
     public void detach(LivingEntity entity) {
         ModelAttachment attachment = attachments.remove(entity.getUniqueId());
         if (attachment != null) {
-            attachment.getModel().destroy();
-            models.remove(attachment.getModel().getId());
+            removeModel(attachment.getModel());
         }
     }
 
@@ -82,6 +83,7 @@ public class ModelManager {
             var entry = iter.next();
             ModelAttachment attachment = entry.getValue();
             if (!attachment.isValid()) {
+                plugin.getAnimationManager().removePlayer(attachment.getModel().getId());
                 attachment.getModel().destroy();
                 models.remove(attachment.getModel().getId());
                 iter.remove();
